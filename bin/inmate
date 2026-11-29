@@ -7,7 +7,7 @@ IMAGE_DIR="$ROOT/image"
 IMAGE=inmate:latest
 INMATE_CPUS="${INMATE_CPUS:-4}"
 INMATE_MEMORY="${INMATE_MEMORY:-8G}"  # upper bound, used lazily
-INMATE_SHADOW_DIRS="${INMATE_SHADOW_DIRS:-.venv .build}"
+INMATE_SHADOW_DIRS="${INMATE_SHADOW_DIRS-}"
 INMATE_XCODE_BRIDGE_PORT="${INMATE_XCODE_BRIDGE_PORT:-8765}"
 KEYCHAIN_SERVICE=inmate
 CLAUDE_ACCOUNT=claude-code-oauth-token
@@ -180,8 +180,25 @@ cmd_run() {
 
   local args=(run --rm -it -c "$INMATE_CPUS" -m "$INMATE_MEMORY" --name "$name" -v "$project:$project" -w "$project")
 
-  local dir src
-  for dir in $INMATE_SHADOW_DIRS; do
+  # prevent VM processes from potentially placing empty dirs anywhere on the host
+  if [ -L "$project/.inmate" ] || [ -L "$project/.inmate/shadow" ]; then
+    die "refusing symlinked shadow dir: '$project/.inmate/shadow'"
+  fi
+
+  # Shadow existing dirs in .inmate/shadow/
+  # as well as create new shadows from INMATE_SHADOW_DIRS.
+  # Delete the dirs from .inmate/shadow to stop shadowing.
+  local dir src dirs=$INMATE_SHADOW_DIRS
+  for src in "$project"/.inmate/shadow/{*,.[!.]*}; do
+    [ -d "$src" ] || continue
+    dir=${src##*/}
+    case "$dir" in *[!A-Za-z0-9._-]*) die "refusing shadow dir name: '$dir'" ;; esac
+    case " $dirs " in *" $dir "*) continue ;; esac
+    dirs+=" $dir"
+  done
+
+  for dir in $dirs; do
+    case "$dir" in *[!A-Za-z0-9._-]*) die "shadow dirs must be plain top-level names: '$dir'" ;; esac
     src="$project/.inmate/shadow/$dir"
     mkdir -p "$src"
     [ "$(realpath "$src")" = "$src" ] || die "refusing symlinked shadow dir: '$src'"

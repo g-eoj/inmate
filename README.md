@@ -92,12 +92,15 @@ binaries on the host. The two can't share a directory: inside the VM each is a m
 `<project>/.inmate/shadow/<dir>`, while on the Mac the project's own `<dir>` is untouched.
 The shadow copies live under `.inmate/`, so git ignores them.
 
-By default, `.venv` and `.build` are shadowed. Set `INMATE_SHADOW_DIRS` to a
-space-separated list to replace them:
+Nothing is shadowed by default. List the directories to shadow in `INMATE_SHADOW_DIRS`
+before the first install in the VM:
 
 ```sh
 INMATE_SHADOW_DIRS=".venv node_modules" inmate claude
 ```
+
+Later runs shadow every directory in `.inmate/shadow/`, with or without the variable.
+To stop shadowing one, delete it there.
 
 The image ships `uv` and `uvx` for Python projects. The uv cache lives on the VM's
 ephemeral disk, so it does not persist between runs and never duplicates the venv under
